@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>TrustCard — Link Card Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:opsz,wght@5..1200,600;5..1200,700;5..1200,800;5..1200,900&family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --bg:#0E1116;
+    --panel:#171B23;
+    --panel-2:#1F242E;
+    --line: rgba(232,236,243,0.09);
+    --indigo:#6366F1;
+    --indigo-soft: rgba(99,102,241,0.14);
+    --text:#E8ECF3;
+    --muted:#8A93A8;
+    /* Card brand colors (Bilal's brand identity — matches portfolio) */
+    --brand-orange:#FF6B35;
+    --brand-cyan:#00D4FF;
+    --card-bg:#0B0B0C;
+    --gold:#D4AF6A;
+    --gold-soft: rgba(212,175,106,0.14);
+    --wine:#3B0F24;
+    --deep-navy:#0C1A2E;
+    --ivory:#F3E9DA;
+    --ivory-dim: rgba(243,233,218,0.62);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{ background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; min-height:100vh; padding-bottom:50px; }
+  ::selection{ background:var(--indigo); color:#0E1116; }
+  .num{ font-family:'IBM Plex Mono',monospace; }
+
+  .wrap{ max-width:640px; margin:0 auto; padding:26px 16px 0; }
+
+  header{ text-align:center; margin-bottom:20px; }
+  .logo-mark{
+    width:52px; height:52px; margin:0 auto 14px; border-radius:15px;
+    background:linear-gradient(135deg, var(--indigo), #818CF8);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Sora',sans-serif; font-size:1.4rem; font-weight:800; color:#0E1116;
+    box-shadow:0 10px 26px -8px rgba(99,102,241,.5);
+  }
+  .eyebrow{ font-family:'IBM Plex Mono',monospace; font-size:.68rem; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+  h1{
+    font-family:'Sora',sans-serif; font-weight:800; font-size:2rem; margin:0 0 8px;
+    background:linear-gradient(100deg, var(--indigo), var(--text) 60%, #818CF8);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .tagline{ color:var(--muted); font-size:.88rem; line-height:1.5; }
+
+  /* Presets */
+  .presets{ display:flex; gap:10px; margin-bottom:16px; }
+  .preset-btn{
+    flex:1; padding:12px 8px; border-radius:12px; border:1px solid var(--line); background:var(--panel);
+    color:var(--muted); font-family:'Inter',sans-serif; font-size:.78rem; font-weight:600; cursor:pointer; text-align:center;
+    transition:all .15s ease;
+  }
+  .preset-btn:active{ transform:scale(.97); }
+  .preset-btn.active{ border-color:var(--indigo); background:var(--indigo-soft); color:var(--indigo); }
+
+  /* Card Preview */
+  .preview-wrap{ margin-bottom:16px; }
+  .preview-label{ font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin-bottom:8px; font-family:'IBM Plex Mono',monospace; text-align:center; }
+
+  /* Fixed-ratio wrapper so html2canvas always captures the exact same proportions — no cropping */
+  .card-ratio-wrap{ position:relative; width:100%; padding-top:150%; border-radius:10px; overflow:hidden; box-shadow:0 32px 80px -20px rgba(0,0,0,.85), 0 0 0 1px rgba(212,175,106,.35), 0 0 40px -10px rgba(212,175,106,.15); }
+
+  #cardCanvas{
+    position:absolute; inset:0; width:100%; height:100%;
+    background:linear-gradient(155deg, var(--wine) 0%, #23122E 32%, var(--deep-navy) 78%, #081221 100%);
+    border:1px solid rgba(212,175,106,.25);
+    display:flex; flex-direction:column; padding:44px 32px 34px;
+  }
+  #cardCanvas::before{
+    /* Cinematic vignette + spotlight */
+    content:''; position:absolute; inset:0; z-index:0;
+    background:
+      radial-gradient(ellipse 95% 55% at 50% 4%, rgba(212,175,106,.22), transparent 60%),
+      radial-gradient(ellipse 75% 55% at 100% 100%, rgba(212,175,106,.08), transparent),
+      radial-gradient(ellipse 140% 90% at 50% 50%, transparent 35%, rgba(0,0,0,.4) 100%);
+    pointer-events:none;
+  }
+  #cardCanvas::after{
+    /* Fine grain texture for a filmic feel */
+    content:''; position:absolute; inset:0; z-index:0; opacity:.4; pointer-events:none;
+    background-image:radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px);
+    background-size:3px 3px;
+  }
+  .card-corner-tl, .card-corner-br{
+    position:absolute; width:34px; height:34px; z-index:2; opacity:.85;
+  }
+  .card-corner-tl{ top:16px; left:16px; border-top:1.5px solid var(--gold); border-left:1.5px solid var(--gold); }
+  .card-corner-br{ bottom:16px; right:16px; border-bottom:1.5px solid var(--gold); border-right:1.5px solid var(--gold); }
+  .card-accent-bar{ position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg, transparent, var(--gold) 15%, var(--brand-orange) 50%, var(--gold) 85%, transparent); z-index:2; }
+
+  .card-top{ display:flex; align-items:center; gap:14px; position:relative; z-index:1; }
+  .card-avatar-ring{
+    width:64px; height:64px; border-radius:50%; padding:2.5px; flex-shrink:0;
+    background:linear-gradient(135deg, var(--gold), #F0D9A8, var(--gold));
+    box-shadow:0 6px 22px -4px rgba(212,175,106,.55), 0 0 0 1px rgba(212,175,106,.2);
+  }
+  .card-avatar{
+    width:100%; height:100%; border-radius:50%; object-fit:cover; display:block;
+    background:#333; border:2.5px solid var(--wine);
+  }
+  .card-brand-name{ font-family:'Playfair Display',serif; font-weight:700; font-size:1.14rem; color:var(--ivory); letter-spacing:.01em; }
+  .card-brand-sub{ font-family:'IBM Plex Mono',monospace; font-size:.62rem; color:var(--gold); margin-top:3px; letter-spacing:.05em; text-transform:uppercase; }
+
+  .card-middle{ flex:1; display:flex; flex-direction:column; justify-content:center; position:relative; z-index:1; margin:24px 0; }
+  .card-eyebrow{
+    display:inline-flex; align-items:center; gap:8px; font-family:'IBM Plex Mono',monospace; font-size:.6rem;
+    letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:18px;
+  }
+  .card-eyebrow::before, .card-eyebrow::after{ content:''; height:1px; width:20px; background:linear-gradient(90deg, transparent, var(--gold)); }
+  .card-eyebrow::after{ background:linear-gradient(90deg, var(--gold), transparent); }
+  .card-title{
+    font-family:'Playfair Display',serif; font-weight:800; font-size:2.15rem; color:var(--ivory); line-height:1.22; margin-bottom:16px;
+    letter-spacing:-.01em; text-shadow:0 4px 30px rgba(212,175,106,.3);
+  }
+  .card-subtitle{ font-family:'Inter',sans-serif; font-size:.9rem; color:var(--ivory-dim); line-height:1.7; margin-bottom:36px; font-weight:400; }
+
+  .card-link-btn{
+    background:linear-gradient(105deg, var(--gold), #B8935A);
+    border-radius:14px; padding:19px 20px; display:flex; align-items:center; gap:13px;
+    box-shadow:0 16px 38px -10px rgba(212,175,106,.55), inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 1px rgba(212,175,106,.3);
+    position:relative; overflow:hidden;
+  }
+  .card-link-btn::after{
+    content:''; position:absolute; top:0; left:-40%; width:35%; height:100%;
+    background:linear-gradient(100deg, transparent, rgba(255,255,255,.4), transparent);
+    transform:skewX(-18deg);
+  }
+  .card-link-btn .icon-wrap{
+    width:38px; height:38px; border-radius:10px; background:rgba(59,15,36,.15); flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:1.1rem;
+  }
+  .card-link-textwrap{ min-width:0; flex:1; overflow:hidden; }
+  .card-link-text{ font-family:'Inter',sans-serif; font-weight:800; font-size:.92rem; color:var(--wine); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .card-link-sub{ font-family:'Inter',sans-serif; font-weight:700; font-size:.64rem; color:var(--wine); opacity:.7; margin-top:2px; text-transform:uppercase; letter-spacing:.06em; }
+  .card-tap-hint{ font-family:'IBM Plex Mono',monospace; font-size:.64rem; color:var(--gold); text-align:center; margin-top:16px; letter-spacing:.05em; opacity:.85; }
+
+  .card-bottom{ display:flex; justify-content:space-between; align-items:center; position:relative; z-index:1; margin-top:20px; padding-top:18px; border-top:1px solid rgba(212,175,106,.2); }
+  .card-footer-text{ font-family:'Playfair Display',serif; font-style:italic; font-size:.76rem; color:var(--ivory-dim); }
+  .card-badge{
+    background:rgba(212,175,106,.1); border:1px solid rgba(212,175,106,.35); border-radius:100px;
+    padding:6px 13px; font-family:'IBM Plex Mono',monospace; font-size:.62rem; color:var(--gold); display:flex; align-items:center; gap:5px; font-weight:600; letter-spacing:.03em;
+  }
+  .card-badge .dot{ width:5px; height:5px; border-radius:50%; background:var(--gold); box-shadow:0 0 6px var(--gold); }
+
+  /* Edit controls */
+  .edit-panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px 16px; margin-top:16px;
+    box-shadow:0 16px 40px -20px rgba(0,0,0,.55);
+  }
+  .edit-panel-title{ font-family:'Sora',sans-serif; font-weight:700; font-size:.92rem; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+  .field-group{ margin-bottom:12px; }
+  .field-label{ font-size:.76rem; color:var(--muted); margin-bottom:6px; display:block; }
+  .field-input, .field-textarea{
+    width:100%; background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:10px;
+    padding:10px 12px; font-family:'Inter',sans-serif; font-size:.88rem;
+  }
+  .field-input:focus, .field-textarea:focus{ outline:none; border-color:rgba(99,102,241,.5); }
+  .field-textarea{ resize:none; min-height:60px; }
+
+  .link-input-row{ display:flex; gap:8px; }
+  .link-input-row .field-input{ flex:1; }
+  .paste-btn{
+    background:var(--indigo-soft); border:1px solid rgba(99,102,241,.35); color:var(--indigo);
+    border-radius:10px; padding:0 16px; font-size:.8rem; font-weight:600; cursor:pointer; white-space:nowrap;
+  }
+
+  .photo-upload-row{ display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .photo-preview{ width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid var(--indigo); background:var(--panel-2); }
+  .photo-btn{
+    background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:10px;
+    padding:9px 14px; font-size:.8rem; cursor:pointer;
+  }
+
+  .action-row{ display:flex; gap:10px; margin-top:18px; }
+  .download-btn{
+    flex:1; padding:15px; border-radius:14px; border:none; cursor:pointer;
+    background:linear-gradient(100deg, var(--indigo), #818CF8); color:#0E1116; font-weight:800; font-size:.92rem;
+    font-family:'Sora',sans-serif; box-shadow:0 10px 28px -10px rgba(99,102,241,.55); transition:transform .15s ease;
+  }
+  .download-btn:active{ transform:scale(.97); }
+  .download-btn.loading{ opacity:.7; pointer-events:none; }
+  .copy-link-btn{
+    width:100%; margin-top:10px; padding:13px; border-radius:12px; border:1px solid rgba(99,102,241,.35);
+    background:var(--indigo-soft); color:var(--indigo); font-family:'Inter',sans-serif; font-weight:700; font-size:.85rem;
+    cursor:pointer; transition:transform .15s ease;
+  }
+  .copy-link-btn:active{ transform:scale(.97); }
+
+  .status-banner{
+    display:none; margin-top:12px; padding:10px 14px; border-radius:12px; font-size:.8rem; text-align:center; line-height:1.5;
+  }
+  .status-banner.show{ display:block; }
+  .status-banner.success{ background:rgba(34,197,94,.14); border:1px solid rgba(34,197,94,.35); color:#22C55E; }
+  .status-banner.error{ background:rgba(248,113,113,.14); border:1px solid rgba(248,113,113,.35); color:#F87171; }
+
+  .howto{
+    margin-top:16px; background:var(--indigo-soft); border:1px solid rgba(99,102,241,.25); border-radius:14px;
+    padding:14px 16px; font-size:.8rem; line-height:1.7;
+  }
+  .howto b{ color:var(--indigo); }
+  .howto ol{ margin:8px 0 0; padding-left:18px; color:var(--muted); }
+  .howto ol li{ margin-bottom:4px; }
+  .howto-note{ margin-top:10px; padding-top:10px; border-top:1px solid rgba(99,102,241,.2); color:var(--muted); font-size:.78rem; }
+
+  footer{ text-align:center; margin-top:24px; color:var(--muted); font-size:.72rem; font-family:'IBM Plex Mono',monospace; }
+
+  @media (max-width:420px){
+    h1{ font-size:1.7rem; }
+    .card-title{ font-size:1.25rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo-mark">🔗</div>
+    <div class="eyebrow">LINK CARD MAKER</div>
+    <h1>TrustCard</h1>
+    <p class="tagline">Raw link nahi — ek professional designed card bhejo.<br>Client ko turant trust aayega.</p>
+  </header>
+
+  <div class="presets">
+    <button class="preset-btn active" id="presetPortfolio" onclick="applyPreset('portfolio')">📁 Portfolio Link</button>
+    <button class="preset-btn" id="presetBrief" onclick="applyPreset('brief')">📋 Onboarding Brief</button>
+    <button class="preset-btn" id="presetCustom" onclick="applyPreset('custom')">✏️ Custom</button>
+  </div>
+
+  <div class="preview-wrap">
+    <div class="preview-label">Preview — Ye Card Client Ko Jayegi</div>
+    <div class="card-ratio-wrap">
+      <div id="cardCanvas">
+        <div class="card-accent-bar"></div>
+        <div class="card-corner-tl"></div>
+        <div class="card-corner-br"></div>
+        <div class="card-top">
+          <div class="card-avatar-ring"><img class="card-avatar" id="cardAvatar" src="" alt=""></div>
+          <div>
+            <div class="card-brand-name" id="cardBrandName">Bilal</div>
+            <div class="card-brand-sub" id="cardBrandSub">Content Creator &amp; SMM Specialist</div>
+          </div>
+        </div>
+        <div class="card-middle">
+          <div class="card-eyebrow">For You, Personally</div>
+          <div class="card-title" id="cardTitle">Your Portfolio is Ready 🎉</div>
+          <div class="card-subtitle" id="cardSubtitle">Tap the link below to see your custom packages and pricing.</div>
+          <div class="card-link-btn">
+            <div class="icon-wrap">🔗</div>
+            <div class="card-link-textwrap">
+              <div class="card-link-text" id="cardLinkText">Tap "Add Link" below to preview</div>
+              <div class="card-link-sub">Portfolio Link</div>
+            </div>
+          </div>
+          <div class="card-tap-hint">— TAP TO OPEN —</div>
+        </div>
+        <div class="card-bottom">
+          <div class="card-footer-text">@bilalcontent.specialist</div>
+          <div class="card-badge"><span class="dot"></span>Verified</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="edit-panel">
+    <div class="edit-panel-title">✏️ Card Edit Karo</div>
+
+    <div class="photo-upload-row">
+      <img class="photo-preview" id="photoPreviewImg" src="">
+      <button class="photo-btn" onclick="document.getElementById('photoInput').click()">📷 Photo Badlo</button>
+      <input id="photoInput" type="file" accept="image/*" style="display:none;" onchange="handlePhoto(event)">
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Brand / Naam</label>
+      <input class="field-input" id="inpBrandName" value="Bilal" oninput="syncCard()">
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Sub-line (niche/role)</label>
+      <input class="field-input" id="inpBrandSub" value="Content Creator &amp; SMM Specialist" oninput="syncCard()">
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Card Title</label>
+      <input class="field-input" id="inpTitle" value="Your Portfolio is Ready 🎉" oninput="syncCard()">
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Description</label>
+      <textarea class="field-textarea" id="inpSubtitle" oninput="syncCard()">Tap the link below to see your custom packages and pricing.</textarea>
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Link Ka Naam (jo button pe dikhega)</label>
+      <input class="field-input" id="inpLinkLabel" value="Portfolio Link" oninput="syncCard()">
+    </div>
+
+    <div class="field-group">
+      <label class="field-label">Ab Apna Link Paste Karo</label>
+      <div class="link-input-row">
+        <input class="field-input" id="inpLink" placeholder="Yahan link paste karo...">
+        <button class="paste-btn" onclick="pasteFromClipboard()">📋 Paste</button>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="download-btn" id="downloadBtn" onclick="downloadCard()">⬇️ Card Download Karo</button>
+    </div>
+    <button class="copy-link-btn" id="copyLinkBtn" onclick="copyLinkForNextMessage()">📋 Link Copy Karo (2nd Message Ke Liye)</button>
+    <div class="status-banner" id="statusBanner"></div>
+  </div>
+
+  <div class="howto">
+    <b>📱 Kaise Use Karo (Simple 2-Message Tarika):</b>
+    <ol>
+      <li>Apne portfolio/onboarding tool mein <b>🔗 Get Link</b> dabao, client ka naam daalo, link generate karo, <b>copy</b> karo</li>
+      <li>Yahan <b>Ab Apna Link Paste Karo</b> box mein paste karo</li>
+      <li>Preview dekh, pasand aaye toh <b>⬇️ Card Download Karo</b> — image gallery mein save hogi</li>
+      <li>WhatsApp kholo → client ko wo <b>image bhejo</b> (Message 1 — trust banega)</li>
+      <li>Turant baad <b>📋 Link Copy Karo</b> dabao, WhatsApp mein paste karke <b>link bhejo</b> (Message 2 — ye tap karne layak hai)</li>
+    </ol>
+    <div class="howto-note">💡 Client pehle sundar card dekhega (bharosa aayega), phir niche wale asli link ko normally tap kar dega — koi scan nahi, koi extra kaam nahi.</div>
+  </div>
+
+  <footer>Built with ♥ for Bilal — Content Creator &amp; SMM Specialist</footer>
+</div>
+
+<script>
+const AVATAR_PLACEHOLDER = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="%23333"/><text x="50" y="58" font-size="40" text-anchor="middle" fill="%23888" font-family="sans-serif">B</text></svg>'
+);
+
+let currentPreset = 'portfolio';
+let uploadedPhoto = null;
+
+const presets = {
+  portfolio: {
+    title: 'Your Portfolio is Ready 🎉',
+    subtitle: 'Tap the link below to see your custom packages and pricing.',
+    linkLabel: 'Portfolio Link'
+  },
+  brief: {
+    title: "Let's Get Started 🚀",
+    subtitle: 'Fill this quick 5-minute form so we can build the perfect strategy for you.',
+    linkLabel: 'Onboarding Form Link'
+  },
+  custom: {
+    title: 'Check This Out',
+    subtitle: 'Tap the link below to view.',
+    linkLabel: 'Link'
+  }
+};
+
+function applyPreset(name){
+  currentPreset = name;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('preset' + name.charAt(0).toUpperCase() + name.slice(1)).classList.add('active');
+  const p = presets[name];
+  document.getElementById('inpTitle').value = p.title;
+  document.getElementById('inpSubtitle').value = p.subtitle;
+  document.getElementById('inpLinkLabel').value = p.linkLabel;
+  syncCard();
+}
+
+function syncCard(){
+  document.getElementById('cardBrandName').textContent = document.getElementById('inpBrandName').value || 'Bilal';
+  document.getElementById('cardBrandSub').textContent = document.getElementById('inpBrandSub').value;
+  document.getElementById('cardTitle').textContent = document.getElementById('inpTitle').value;
+  document.getElementById('cardSubtitle').textContent = document.getElementById('inpSubtitle').value;
+
+  const link = document.getElementById('inpLink').value.trim();
+  const linkLabel = document.getElementById('inpLinkLabel').value || 'Link';
+  const linkTextEl = document.getElementById('cardLinkText');
+  const linkSubEl = document.querySelector('.card-link-sub');
+
+  if(link){
+    let display = link.replace(/^https?:\/\//,'');
+    if(display.length > 34) display = display.slice(0,34) + '…';
+    linkTextEl.textContent = display;
+  } else {
+    linkTextEl.textContent = 'Tap "Add Link" below to preview';
+  }
+  linkSubEl.textContent = linkLabel;
+}
+
+async function pasteFromClipboard(){
+  try{
+    const text = await navigator.clipboard.readText();
+    if(text){
+      document.getElementById('inpLink').value = text.trim();
+      syncCard();
+      showStatus('Link paste ho gaya ✓', 'success');
+    }
+  }catch(e){
+    showStatus('Clipboard access nahi mila — manually paste karo (long-press → Paste)', 'error');
+  }
+}
+
+function handlePhoto(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  if(file.size > 4*1024*1024){ showStatus('Photo 4MB se choti honi chahiye', 'error'); return; }
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    uploadedPhoto = ev.target.result;
+    document.getElementById('cardAvatar').src = uploadedPhoto;
+    document.getElementById('photoPreviewImg').src = uploadedPhoto;
+  };
+  reader.readAsDataURL(file);
+}
+
+function showStatus(msg, type){
+  const b = document.getElementById('statusBanner');
+  b.textContent = msg;
+  b.className = 'status-banner show ' + type;
+  setTimeout(() => { b.classList.remove('show'); }, 3500);
+}
+
+async function copyLinkForNextMessage(){
+  const link = document.getElementById('inpLink').value.trim();
+  if(!link){
+    showStatus('Pehle link paste karo!', 'error');
+    return;
+  }
+  try{
+    await navigator.clipboard.writeText(link);
+    showStatus('✅ Link copy ho gaya! WhatsApp mein paste karke bhej do (image ke turant baad).', 'success');
+  }catch(e){
+    showStatus('Copy nahi ho paya — link box se manually copy kar lo', 'error');
+  }
+}
+
+async function downloadCard(){
+  const link = document.getElementById('inpLink').value.trim();
+  if(!link){
+    showStatus('Pehle apna link paste karo!', 'error');
+    return;
+  }
+  const btn = document.getElementById('downloadBtn');
+  btn.classList.add('loading');
+  btn.textContent = 'Bana raha hoon...';
+
+  try{
+    const cardEl = document.getElementById('cardCanvas');
+    const rect = cardEl.getBoundingClientRect();
+    const canvas = await html2canvas(cardEl, {
+      backgroundColor: '#3B0F24',
+      scale: 2,
+      useCORS: true,
+      width: Math.ceil(rect.width),
+      height: Math.ceil(rect.height),
+      windowWidth: Math.ceil(rect.width),
+      windowHeight: Math.ceil(rect.height)
+    });
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = 'link-card.jpg';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showStatus('✅ Card download ho gaya! Ab "📋 Link Copy Karo" dabao, aur WhatsApp pe pehle IMAGE bhejo, phir LINK paste karo.', 'success');
+  }catch(err){
+    console.error(err);
+    showStatus('⚠️ Download nahi ho paya. Dobara try karo.', 'error');
+  } finally {
+    btn.classList.remove('loading');
+    btn.textContent = '⬇️ Card Download Karo';
+  }
+}
+
+function init(){
+  document.getElementById('cardAvatar').src = AVATAR_PLACEHOLDER;
+  document.getElementById('photoPreviewImg').src = AVATAR_PLACEHOLDER;
+  syncCard();
+}
+init();
+</script>
+</body>
+</html>
